@@ -15,12 +15,23 @@
   outputs =
     { nixpkgs, nixpkgs-unstable, home-manager, ... }:
     let
+      systems = [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+
       # Builds a per-system attribute set for every VM architecture, passing each system's pkgs to f.
-      forEachSystem =
-        f:
-        nixpkgs.lib.genAttrs [ "aarch64-linux" "x86_64-linux" ] (
-          system: f nixpkgs.legacyPackages.${system}
-        );
+      forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      overlay = import ./overlays { inherit nixpkgs-unstable; };
+
+      # Each system's pkgs as the hosts see them, with the overlay applied.
+      hostPkgs =
+        system:
+        import nixpkgs {
+          inherit system;
+          overlays = [ overlay ];
+        };
 
       # Builds a dev VM for one hypervisor. The CPU architecture comes from the VM's
       # hardware-configuration.nix (nixpkgs.hostPlatform), so it isn't set here.
@@ -31,9 +42,7 @@
           modules = [
             home-manager.nixosModules.home-manager
             {
-              nixpkgs.overlays = [
-                (import ./overlays { inherit nixpkgs-unstable; })
-              ];
+              nixpkgs.overlays = [ overlay ];
             }
             ./hosts/common
             hypervisorModule
@@ -84,6 +93,19 @@
           }/bin/bootstrap";
         };
       });
+
+      # Built, not only evaluated: hagent's build runs its Go tests.
+      checks = nixpkgs.lib.genAttrs systems (
+        system:
+        let
+          pkgs = hostPkgs system;
+        in
+        {
+          hagent = pkgs.hagent;
+          hagent-lint = pkgs.hagent.tests.lint;
+          hnew = import ./home/scripts/hnew.nix { inherit pkgs; };
+        }
+      );
 
       formatter = forEachSystem (pkgs: pkgs.nixfmt);
     };

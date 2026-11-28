@@ -26,6 +26,7 @@
     (import ./scripts/goto.nix { inherit pkgs; })
     (import ./scripts/sync-configs.nix { inherit pkgs; })
     (import ./scripts/hnew.nix { inherit pkgs; })
+    pkgs.hagent
     (pkgs.writeShellApplication {
       name = "pbcopy";
       runtimeInputs = [ pkgs.wl-clipboard ];
