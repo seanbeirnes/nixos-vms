@@ -66,6 +66,40 @@ func TestAC13_DoneGate(t *testing.T) {
 		})
 	}
 
+	t.Run("only definitions count, not mentions", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "spec.md"), `# Spec
+
+Read the project spec (AC-1..25; AC-1..18 are hagent's).
+
+- **AC-1:** spec AC-1..13 each have a test.
+- **AC-2:** spec AC-14, 15 and 17 have CLI tests.
+* AC-3: a plain bullet still defines one.
+  - **AC-4:** so does a nested one.
+
+AC-5: a line that isn't a list item only mentions it.
+### AC-6: neither does a heading.
+- See AC-7 for more, which is a mention after the dash.
+`)
+		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — a\n- AC-2: pass — b\n")
+		var notDone *NotDoneError
+		if err := DoneGate(dir); !errors.As(err, &notDone) || !slices.Equal(notDone.Missing, []string{"AC-3", "AC-4"}) {
+			t.Fatalf("DoneGate = %v; want only AC-3 and AC-4 missing", err)
+		}
+		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — a\n- AC-2: pass — b\n- AC-3: pass — c\n- AC-4: pass — d\n")
+		if err := DoneGate(dir); err != nil {
+			t.Errorf("DoneGate = %v; mentions of AC-5..25 shouldn't be required", err)
+		}
+	})
+
+	t.Run("a spec with no definitions gates nothing", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "spec.md"), "# Spec: P/api\n\nSee the project's AC-3.\n")
+		if err := DoneGate(dir); err != nil {
+			t.Errorf("DoneGate = %v; want nil", err)
+		}
+	})
+
 	t.Run("no spec.md", func(t *testing.T) {
 		if err := DoneGate(t.TempDir()); err != nil {
 			t.Errorf("DoneGate = %v; want nil", err)
