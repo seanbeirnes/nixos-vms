@@ -80,6 +80,16 @@ func (r *AgentRecord) WorkDir() string {
 	return r.Dir()
 }
 
+// WorktreeMissing reports whether the agent has a worktree on record whose directory is gone, as after
+// Sean removes it in herdr.
+func (r *AgentRecord) WorktreeMissing() bool {
+	if r.Worktree == "" {
+		return false
+	}
+	_, err := os.Stat(r.Worktree)
+	return errors.Is(err, os.ErrNotExist)
+}
+
 // LoadRecord reads an agent.json, keeping any fields hagent doesn't know.
 func LoadRecord(path string) (*AgentRecord, error) {
 	data, err := os.ReadFile(path)

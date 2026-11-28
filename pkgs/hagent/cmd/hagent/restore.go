@@ -8,8 +8,9 @@ import (
 	"github.com/seanbeirnes/nixos-vms/pkgs/hagent/internal/project"
 )
 
-// runRestore opens every unfinished agent on a repo that isn't open in the herdr session yet, as hnew
-// does after a reboot. Outside a git repo there's nothing to restore, which isn't an error.
+// runRestore opens every unfinished agent on a repo whose worktree still exists and that isn't open in
+// the herdr session yet, as hnew does after a reboot. Outside a git repo there's nothing to restore,
+// which isn't an error.
 func runRestore(ctx context.Context, a *app, args []string) error {
 	if len(args) != 1 {
 		return usagef("restore needs one <repo-path>")
@@ -38,6 +39,11 @@ func runRestore(ctx context.Context, a *app, args []string) error {
 	var failed []error
 	for _, rec := range recs {
 		if open[rec.Ref()] {
+			continue
+		}
+		// Removing a worktree in herdr is Sean's way of putting an agent away, so it's not a failure.
+		if rec.WorktreeMissing() {
+			fmt.Fprintf(a.stderr, "skipped %s: its worktree was removed\n", rec.Ref())
 			continue
 		}
 		opened, err := a.open(ctx, rec)

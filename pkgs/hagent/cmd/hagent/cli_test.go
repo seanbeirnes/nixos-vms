@@ -131,6 +131,35 @@ func TestAC17_RestoreAfterReboot(t *testing.T) {
 	}
 }
 
+func TestAC17_RestoreSkipsRemovedWorktree(t *testing.T) {
+	w := newWorld(t)
+	checkout := newCheckout(t, "myapp")
+	w.ok(checkout, "project", "PR")
+	lead := filepath.Join(w.root, "PR")
+	w.ok(lead, "add", "PR", "api")
+	w.ok(lead, "add", "PR", "ui")
+	// Sean removed api's worktree in herdr; its files stay.
+	runGit(t, checkout, "worktree", "remove", filepath.Join(lead, "agent-api", "worktree"))
+	w.fake.Reboot(t)
+	w.fake.ClearCalls(t)
+
+	r := w.ok(checkout, "restore", checkout)
+	r.expect(t, 0, "Restored 2 agent(s) for "+checkout, "skipped PR/api: its worktree was removed\n")
+	for _, c := range w.fake.Calls(t) {
+		if strings.Contains(strings.Join(c, " "), "agent-api") || strings.Contains(strings.Join(c, " "), "PR/api") {
+			t.Errorf("api was opened: %v", c)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(lead, "agent-api", "notes.md")); err != nil {
+		t.Errorf("api's files: %v", err)
+	}
+
+	// A skip doesn't hide a real failure.
+	w.fake.Reboot(t)
+	w.fake.Fail(t, "agent start", "timeout")
+	w.hagent(checkout, "restore", checkout).expect(t, 1, "Restored 0 agent(s)", "skipped PR/api: its worktree was removed")
+}
+
 func TestAC07_AddInPlainShell(t *testing.T) {
 	w := newWorld(t)
 	checkout := newCheckout(t, "myapp")
