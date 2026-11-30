@@ -38,6 +38,7 @@ Both configurations include:
 - Nix flakes and `nix-command`
 - Home Manager
 - Zsh, Git, Neovim, Herdr, direnv, zoxide, Starship, Ghostty, and common development CLI tools
+- [Agent projects](#agent-projects): `hagent` and `hnew` give each coding agent its own directory, git worktree, and Herdr workspace
 - Coding agents: OpenCode, Claude Code, and pi
 - A [T3 Code server](#t3-code-server) for the `devenv` user, started at boot, with telemetry turned off
 - [Browser automation](#browser-automation) for coding agents: agent-browser and Playwright CLI, plus the libraries a project's own Playwright browsers need
@@ -381,6 +382,27 @@ Check the current system generation:
 
 ```sh
 nixos-rebuild list-generations
+```
+
+## Agent Projects
+
+`hagent` (in `pkgs/hagent`) sets up coding-agent projects in `~/agents/<id>/`. Each agent gets its own directory of notes and plans, with its own git worktree of the repo next to them, and opens in the repo's Herdr session. `agent.json` in each agent's directory records its tool, model, branch, and status, so the agents can be reopened after a reboot. Your own checkout in `~/Desktop/repos` is never edited.
+
+From a repo checkout:
+
+```sh
+hnew                          # start or attach the repo's session, and reopen its unfinished agents
+hnew PROJ-123 "add discounts" # also start project PROJ-123 and open its lead (Claude Code on Opus)
+```
+
+`hnew <id>` also works from inside a Herdr pane. The lead adds workers with `hagent add <id> <name> [--model M]` and opens them with `hagent open <id> <name>`. Run `hagent help` for every command.
+
+The repo's own workspace, on your checkout, has the tabs shell, neovim, and lazygit, and starts no agent. Each agent opens as a workspace labelled `<id>/<name>`, with the tabs agent, neovim, shell, and lazygit, all in its worktree. Closing the worktree in Herdr (`ctrl+b shift+k`) leaves the agent's files in place.
+
+Build hagent and run its tests, `gofmt`, `go vet`, and `staticcheck`:
+
+```sh
+nix build .#checks.x86_64-linux.hagent .#checks.x86_64-linux.hagent-lint
 ```
 
 ## Troubleshooting
