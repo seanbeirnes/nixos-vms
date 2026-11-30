@@ -44,7 +44,8 @@ func claudeArgs(req project.OpenRequest, session string) []string {
 	if req.ProjectDir != req.Dir {
 		args = append(args, "--add-dir", req.ProjectDir)
 	}
-	return append(args, req.Prompt)
+	// --add-dir takes several values, so without "--" Claude reads the prompt as another directory.
+	return append(args, "--", req.Prompt)
 }
 
 // openCodeSetup returns the shell command that sets OpenCode's model in the pane before it starts,
