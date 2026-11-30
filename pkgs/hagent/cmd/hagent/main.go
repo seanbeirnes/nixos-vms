@@ -160,7 +160,11 @@ func exitCode(err error, usage string, stderr io.Writer) int {
 	var pass passThrough
 	var failure relayFailure
 	if errors.As(err, &pass) && errors.As(err, &failure) {
-		fmt.Fprint(stderr, failure.Output())
+		if output := failure.Output(); output != "" {
+			fmt.Fprint(stderr, output)
+		} else {
+			fmt.Fprintf(stderr, "hagent: %v\n", err) // herdr couldn't be run, or said nothing
+		}
 		return failure.ExitCode()
 	}
 	fmt.Fprintf(stderr, "hagent: %v\n", err)

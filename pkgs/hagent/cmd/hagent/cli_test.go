@@ -479,6 +479,12 @@ func TestMessages(t *testing.T) {
 	}
 	w.ok(w.home, "add", "PM", "closed")
 	w.hagent(lead, "tell", "PM/closed", "hi").expect(t, 1, "", `"code":"agent_not_found"`)
+
+	// When herdr can't be run there's no output to pass on, so hagent says why.
+	w.extra = []string{"HAGENT_HERDR=/nonexistent/herdr"}
+	for _, args := range [][]string{{"tell", "PM/api", "hi"}, {"read", "PM/api"}, {"wait", "PM/api"}} {
+		w.hagent(lead, args...).expect(t, 1, "", "hagent: running herdr: ")
+	}
 }
 
 func TestRelayWarningStillSucceeds(t *testing.T) {
