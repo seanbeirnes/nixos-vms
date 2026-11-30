@@ -104,6 +104,7 @@
           hagent = pkgs.hagent;
           hagent-lint = pkgs.hagent.tests.lint;
           hnew = import ./home/scripts/hnew.nix { inherit pkgs; };
+          hnew-test = import ./home/scripts/hnew-test.nix { inherit pkgs; };
         }
       );
 

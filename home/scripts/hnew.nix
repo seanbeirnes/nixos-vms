@@ -34,7 +34,8 @@ pkgs.writeShellApplication {
         echo "Detach from Herdr before running hnew, or give a project ID to start one here." >&2
         exit 1
       fi
-      exec hagent project "$1" "''${2:-}"
+      # After --, a description starting with "-" isn't read as an option.
+      exec hagent project "$1" -- "''${@:2}"
     fi
 
     session_name="$(basename -- "$PWD")"
@@ -86,8 +87,8 @@ pkgs.writeShellApplication {
     if ! HERDR_SESSION="$session_name" hagent restore "$PWD"; then
       echo "hnew: couldn't reopen this repo's unfinished agents; see above. Attaching anyway." >&2
     fi
-    if [[ $# -gt 0 ]]; then
-      HERDR_SESSION="$session_name" hagent project "$1" "''${2:-}"
+    if [[ $# -gt 0 ]] && ! HERDR_SESSION="$session_name" hagent project "$1" -- "''${@:2}"; then
+      echo "hnew: couldn't start project '$1'; see above. Attaching anyway." >&2
     fi
 
     exec herdr session attach "$session_name"
