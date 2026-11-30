@@ -17,7 +17,8 @@ var Statuses = []string{"not started", "in progress", "blocked", "done"}
 // StatusDone is the status that the done gate guards.
 const StatusDone = "done"
 
-// errNotRecord marks an agent.json that isn't hagent's (it lacks project or role).
+// errNotRecord marks an agent.json that isn't hagent's: not an object, or without a project and role
+// that are non-empty strings.
 var errNotRecord = errors.New("not an agent record")
 
 // AgentRecord is one agent's agent.json: what it runs, where it works, and its task status.
@@ -98,7 +99,19 @@ func LoadRecord(path string) (*AgentRecord, error) {
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
+		var notObject *json.UnmarshalTypeError
+		if errors.As(err, &notObject) {
+			return nil, fmt.Errorf("%s: %w", path, errNotRecord)
+		}
 		return nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	// Whether this is hagent's file at all is decided first, so another tool's agent.json is skipped
+	// however its other fields look.
+	for _, key := range []string{"project", "role"} {
+		var s string
+		if json.Unmarshal(raw[key], &s) != nil || s == "" {
+			return nil, fmt.Errorf("%s: %w", path, errNotRecord)
+		}
 	}
 	r := &AgentRecord{path: path, extra: map[string]json.RawMessage{}}
 	for _, f := range recordFields {
@@ -117,9 +130,6 @@ func LoadRecord(path string) (*AgentRecord, error) {
 	}
 	for key, value := range raw {
 		r.extra[key] = value
-	}
-	if r.Project == "" || r.Role == "" {
-		return nil, fmt.Errorf("%s: %w", path, errNotRecord)
 	}
 	return r, nil
 }

@@ -101,8 +101,21 @@ func TestLoadRecordRefusesForeignFile(t *testing.T) {
 	if _, err := LoadRecord(path); !errors.Is(err, errNotRecord) {
 		t.Errorf("err = %v; want errNotRecord", err)
 	}
-	writeFile(t, path, `{"project": 3, "role": "lead"}`)
-	if _, err := LoadRecord(path); err == nil || !strings.Contains(err.Error(), `"project" must be a string`) {
+	for _, foreign := range []string{
+		`{"project": 3, "role": "lead"}`,
+		`{"project": "", "role": "lead"}`,
+		`{"project": "P", "role": null}`,
+		`{"name": {"first": "x"}, "model": 5, "status": ["odd"]}`,
+		`["an", "array"]`,
+	} {
+		writeFile(t, path, foreign)
+		if _, err := LoadRecord(path); !errors.Is(err, errNotRecord) {
+			t.Errorf("LoadRecord(%s) = %v; want errNotRecord", foreign, err)
+		}
+	}
+	// Once it's hagent's, a field of the wrong type is an error, not a reason to skip it.
+	writeFile(t, path, `{"project": "P", "role": "lead", "model": 5}`)
+	if _, err := LoadRecord(path); err == nil || errors.Is(err, errNotRecord) || !strings.Contains(err.Error(), `"model" must be a string`) {
 		t.Errorf("err = %v", err)
 	}
 	writeFile(t, path, `not json`)

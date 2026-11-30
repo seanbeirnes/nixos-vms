@@ -59,7 +59,7 @@ func TestFindByDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The repo has its own agent.json, which isn't hagent's.
-	writeFile(t, filepath.Join(worker.Worktree, "agent.json"), `{"name": "the app's own"}`)
+	writeFile(t, filepath.Join(worker.Worktree, "agent.json"), `{"name": "the app's own", "model": {"id": 7}, "status": 3}`)
 	deep := filepath.Join(worker.Worktree, "src", "pkg")
 	if err := os.MkdirAll(deep, 0o755); err != nil {
 		t.Fatal(err)
