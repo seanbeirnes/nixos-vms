@@ -3,7 +3,7 @@ pkgs.writeShellApplication {
   name = "hnew";
   # The Herdr server inherits this PATH, with these inputs in front, and passes it to every pane. So list
   # only what the script itself runs, which are the same packages as on the user's PATH. Pane commands
-  # (opencode, nvim, lazygit) then resolve to the user's own.
+  # (nvim, lazygit, and the agents hagent starts) then resolve to the user's own.
   runtimeInputs = [
     pkgs.unstable.herdr
     pkgs.hagent
@@ -69,13 +69,11 @@ pkgs.writeShellApplication {
       created="$(herdr --session "$session_name" workspace create --cwd "$PWD" --label "$session_name" --focus)"
       workspace="$(jq -er '.result.workspace.workspace_id' <<< "$created")"
       tab="$(jq -er '.result.tab.tab_id' <<< "$created")"
-      pane="$(jq -er '.result.root_pane.pane_id' <<< "$created")"
-      herdr --session "$session_name" tab rename "$tab" opencode >/dev/null
-      herdr --session "$session_name" pane run "$pane" "opencode" >/dev/null
+      # Sean's checkout gets no agent of its own; agents work in their own worktrees.
+      herdr --session "$session_name" tab rename "$tab" shell >/dev/null
       created="$(herdr --session "$session_name" tab create --workspace "$workspace" --cwd "$PWD" --label neovim --no-focus)"
       pane="$(jq -er '.result.root_pane.pane_id' <<< "$created")"
       herdr --session "$session_name" pane run "$pane" "nvim ." >/dev/null
-      herdr --session "$session_name" tab create --workspace "$workspace" --cwd "$PWD" --label shell --no-focus >/dev/null
       created="$(herdr --session "$session_name" tab create --workspace "$workspace" --cwd "$PWD" --label lazygit --no-focus)"
       pane="$(jq -er '.result.root_pane.pane_id' <<< "$created")"
       herdr --session "$session_name" pane run "$pane" "lazygit" >/dev/null

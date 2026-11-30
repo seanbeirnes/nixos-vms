@@ -397,7 +397,7 @@ hnew PROJ-123 "add discounts" # also start project PROJ-123 and open its lead (C
 
 `hnew <id>` also works from inside a Herdr pane. The lead adds workers with `hagent add <id> <name> [--model M]` and opens them with `hagent open <id> <name>`. Run `hagent help` for every command.
 
-Each agent opens as a workspace labelled `<id>/<name>`, with the tabs agent, neovim, shell, and lazygit, all in its worktree. Closing the worktree in Herdr (`ctrl+b shift+k`) leaves the agent's files in place.
+The repo's own workspace, on your checkout, has the tabs shell, neovim, and lazygit, and starts no agent. Each agent opens as a workspace labelled `<id>/<name>`, with the tabs agent, neovim, shell, and lazygit, all in its worktree. Closing the worktree in Herdr (`ctrl+b shift+k`) leaves the agent's files in place.
 
 Build hagent and run its tests, `gofmt`, `go vet`, and `staticcheck`:
 

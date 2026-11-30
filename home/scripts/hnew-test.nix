@@ -55,13 +55,11 @@ pkgs.runCommand "hnew-test" { nativeBuildInputs = [ hnew ]; } ''
     "herdr --session myrepo session list --json"
     "herdr --session myrepo workspace list"
     "herdr --session myrepo workspace create --cwd $repo --label myrepo --focus"
-    "herdr --session myrepo tab rename w1:t1 opencode"
-    "herdr --session myrepo pane run w1:p1 opencode"
+    "herdr --session myrepo tab rename w1:t1 shell"
     "herdr --session myrepo tab create --workspace w1 --cwd $repo --label neovim --no-focus"
     "herdr --session myrepo pane run w1:p2 nvim ."
-    "herdr --session myrepo tab create --workspace w1 --cwd $repo --label shell --no-focus"
     "herdr --session myrepo tab create --workspace w1 --cwd $repo --label lazygit --no-focus"
-    "herdr --session myrepo pane run w1:p4 lazygit"
+    "herdr --session myrepo pane run w1:p3 lazygit"
   )
 
   case_name="plain hnew starts the session, restores, and attaches"
