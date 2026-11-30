@@ -140,17 +140,17 @@ func (s *Store) Agents(id string) ([]*AgentRecord, error) {
 }
 
 // Unfinished returns every agent, across all projects, whose repo is the one holding repoPath and whose
-// status isn't done, ordered by project with each lead first.
-func (s *Store) Unfinished(ctx context.Context, repoPath string) ([]*AgentRecord, error) {
+// status isn't done, ordered by project with each lead first. A project with a record that can't be read
+// is left out and listed in unreadable, so one broken file doesn't stop the others being found.
+func (s *Store) Unfinished(ctx context.Context, repoPath string) (recs []*AgentRecord, unreadable []error, err error) {
 	repo, err := MainCheckout(ctx, repoPath)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
-		return nil, fmt.Errorf("reading agents root: %w", err)
+		return nil, nil, fmt.Errorf("reading agents root: %w", err)
 	}
-	var recs []*AgentRecord
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -160,7 +160,8 @@ func (s *Store) Unfinished(ctx context.Context, repoPath string) ([]*AgentRecord
 			continue
 		}
 		if err != nil {
-			return nil, err
+			unreadable = append(unreadable, fmt.Errorf("project %s: %w", e.Name(), err))
+			continue
 		}
 		for _, rec := range agents {
 			if rec.Repo == repo && rec.Status != StatusDone {
@@ -168,5 +169,5 @@ func (s *Store) Unfinished(ctx context.Context, repoPath string) ([]*AgentRecord
 			}
 		}
 	}
-	return recs, nil
+	return recs, unreadable, nil
 }

@@ -145,10 +145,16 @@ func TestUnfinished(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	mustProject(t, s, "U4", checkout)
+	writeFile(t, s.RecordPath("U4", LeadName), "{not json")
+
 	// Any path in the repo works, including an agent's linked worktree.
-	recs, err := s.Unfinished(context.Background(), filepath.Join(s.ProjectDir("U2"), "worktree"))
+	recs, unreadable, err := s.Unfinished(context.Background(), filepath.Join(s.ProjectDir("U2"), "worktree"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(unreadable) != 1 || !strings.HasPrefix(unreadable[0].Error(), "project U4: reading ") {
+		t.Errorf("unreadable = %v; want U4 only", unreadable)
 	}
 	var got []string
 	for _, r := range recs {
@@ -157,7 +163,7 @@ func TestUnfinished(t *testing.T) {
 	if want := []string{"U1/lead", "U1/api", "U2/lead"}; !slices.Equal(got, want) {
 		t.Errorf("unfinished = %v; want %v", got, want)
 	}
-	if _, err := s.Unfinished(context.Background(), t.TempDir()); !errors.Is(err, ErrNotRepo) {
+	if _, _, err := s.Unfinished(context.Background(), t.TempDir()); !errors.Is(err, ErrNotRepo) {
 		t.Errorf("outside a repo err = %v; want ErrNotRepo", err)
 	}
 }

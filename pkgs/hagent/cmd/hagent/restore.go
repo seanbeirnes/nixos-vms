@@ -20,7 +20,7 @@ func runRestore(ctx context.Context, a *app, args []string) error {
 		fmt.Fprintf(a.stdout, "%s isn't a git repository; no agents to restore\n", args[0])
 		return nil
 	}
-	recs, err := a.store.Unfinished(ctx, path)
+	recs, unreadable, err := a.store.Unfinished(ctx, path)
 	if errors.Is(err, project.ErrNotRepo) {
 		fmt.Fprintf(a.stdout, "%s isn't a git repository; no agents to restore\n", args[0])
 		return nil
@@ -30,6 +30,9 @@ func runRestore(ctx context.Context, a *app, args []string) error {
 	}
 	if err := a.requireHerdr("restoring agents"); err != nil {
 		return err
+	}
+	for _, err := range unreadable {
+		fmt.Fprintf(a.stderr, "skipped %v\n", err)
 	}
 	open, err := a.relay.OpenAgents(ctx)
 	if err != nil {

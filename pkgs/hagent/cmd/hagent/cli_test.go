@@ -181,6 +181,21 @@ func TestAC17_RestoreSkipsRemovedWorktree(t *testing.T) {
 	w.hagent(checkout, "restore", checkout).expect(t, 1, "Restored 0 agent(s)", "skipped PR/api: its worktree was removed")
 }
 
+func TestRestoreSkipsUnreadableProject(t *testing.T) {
+	w := newWorld(t)
+	checkout := newCheckout(t, "myapp")
+	w.ok(checkout, "project", "PA")
+	w.ok(checkout, "project", "PB")
+	writeFile(t, filepath.Join(w.root, "PB", "agent.json"), "{broken")
+	w.fake.Reboot(t)
+
+	r := w.ok(checkout, "restore", checkout)
+	r.expect(t, 0, "Restored 1 agent(s) for "+checkout, "skipped project PB: reading "+filepath.Join(w.root, "PB", "agent.json"))
+	if !strings.Contains(r.stdout, "Opened PA/lead") {
+		t.Errorf("PA/lead wasn't restored: %q", r.stdout)
+	}
+}
+
 func TestAC07_AddInPlainShell(t *testing.T) {
 	w := newWorld(t)
 	checkout := newCheckout(t, "myapp")
