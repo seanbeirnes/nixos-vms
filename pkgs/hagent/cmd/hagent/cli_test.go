@@ -175,6 +175,13 @@ func TestAC17_RestoreSkipsRemovedWorktree(t *testing.T) {
 		t.Errorf("api's files: %v", err)
 	}
 
+	// Opening it by name is refused the same way, with nothing sent to herdr.
+	w.fake.ClearCalls(t)
+	w.hagent(lead, "open", "PR", "api").expect(t, 1, "", "hagent: PR/api: its worktree was removed ("+filepath.Join(lead, "agent-api", "worktree")+")")
+	if calls := w.fake.Calls(t); len(calls) != 0 {
+		t.Errorf("herdr was called: %v", calls)
+	}
+
 	// A skip doesn't hide a real failure.
 	w.fake.Reboot(t)
 	w.fake.Fail(t, "agent start", "timeout")

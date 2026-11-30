@@ -2,9 +2,15 @@ package project
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
+
+// ErrWorktreeRemoved marks an agent whose worktree is on record but gone, as after Sean removes it in
+// herdr; there's nothing to open it in.
+var ErrWorktreeRemoved = errors.New("its worktree was removed")
 
 // Relay is the app agents run in and Sean watches them through: herdr now, T3 later.
 // It speaks in hagent's terms (an agent, a model, a prompt), never in the app's own.
@@ -57,7 +63,11 @@ func StartingPrompt(rec *AgentRecord) string {
 }
 
 // Open opens an agent in the relay with its starting prompt, and saves the handle the relay returns.
+// An agent whose worktree was removed is refused.
 func (s *Store) Open(ctx context.Context, rec *AgentRecord, relay Relay) (Opened, error) {
+	if rec.WorktreeMissing() {
+		return Opened{}, fmt.Errorf("%s: %w (%s)", rec.Ref(), ErrWorktreeRemoved, rec.Worktree)
+	}
 	opened, err := relay.Open(ctx, OpenRequest{
 		Agent:      rec.Ref(),
 		Kind:       rec.Agent,

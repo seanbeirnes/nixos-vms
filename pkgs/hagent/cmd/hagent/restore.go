@@ -46,7 +46,7 @@ func runRestore(ctx context.Context, a *app, args []string) error {
 		}
 		// Removing a worktree in herdr is Sean's way of putting an agent away, so it's not a failure.
 		if rec.WorktreeMissing() {
-			fmt.Fprintf(a.stderr, "skipped %s: its worktree was removed\n", rec.Ref())
+			fmt.Fprintf(a.stderr, "skipped %s: %v\n", rec.Ref(), project.ErrWorktreeRemoved)
 			continue
 		}
 		opened, err := a.open(ctx, rec)

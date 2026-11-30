@@ -75,6 +75,16 @@ func TestOpenSendsRequestAndSavesHandle(t *testing.T) {
 	if _, err := s.Open(context.Background(), worker, relay); err == nil {
 		t.Error("want the relay's error")
 	}
+
+	runGit(t, checkout, "worktree", "remove", worker.Worktree)
+	relay.err = nil
+	_, err = s.Open(context.Background(), worker, relay)
+	if !errors.Is(err, ErrWorktreeRemoved) || err.Error() != "PO/api: its worktree was removed ("+worker.Worktree+")" {
+		t.Errorf("open with its worktree removed = %v", err)
+	}
+	if len(relay.requests) != 3 {
+		t.Errorf("the relay was asked to open it: %+v", relay.requests[3:])
+	}
 }
 
 func TestStartingPrompt(t *testing.T) {
