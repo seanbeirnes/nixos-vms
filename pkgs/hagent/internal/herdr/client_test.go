@@ -57,7 +57,7 @@ func TestOpenWorktreeAgent(t *testing.T) {
 		{"pane", "run", "w1:p4", "lazygit"},
 		{"agent", "start", "p1-api", "--kind", "claude", "--pane", "w1:p1", "--",
 			"--model", "claude-sonnet-5-5", "--session-id", "sess-1",
-			"--add-dir", "/a/P1/agent-api", "--add-dir", "/a/P1", "/agent-start"},
+			"--add-dir", "/a/P1/agent-api", "--add-dir", "/a/P1", "--", "/agent-start"},
 	}
 	assertCalls(t, fake.Calls(t), want)
 
@@ -113,7 +113,7 @@ func TestOpenAgentWithoutWorktree(t *testing.T) {
 		{"tab", "create", "--workspace", "w2", "--cwd", "/a/video", "--label", "shell", "--no-focus"},
 		{"agent", "start", "video-lead", "--kind", "claude", "--pane", "w2:p1", "--",
 			"--model", "claude-opus-5-5", "--effort", "medium", "--session-id", "sess-1",
-			"--add-dir", "/a/video", "/project-start video"},
+			"--add-dir", "/a/video", "--", "/project-start video"},
 	}
 	assertCalls(t, fake.Calls(t), want)
 
@@ -233,15 +233,29 @@ func TestClaudeArgs(t *testing.T) {
 	req.Effort = "high"
 	got := claudeArgs(req, "s")
 	want := []string{"--model", "claude-sonnet-5-5", "--effort", "high", "--session-id", "s",
-		"--add-dir", "/a/P1/agent-api", "--add-dir", "/a/P1", "/agent-start"}
+		"--add-dir", "/a/P1/agent-api", "--add-dir", "/a/P1", "--", "/agent-start"}
 	if !slices.Equal(got, want) {
 		t.Errorf("args = %q", got)
 	}
 	req.Effort, req.Dir = "", req.ProjectDir
 	got = claudeArgs(req, "s")
-	want = []string{"--model", "claude-sonnet-5-5", "--session-id", "s", "--add-dir", "/a/P1", "/agent-start"}
+	want = []string{"--model", "claude-sonnet-5-5", "--session-id", "s", "--add-dir", "/a/P1", "--", "/agent-start"}
 	if !slices.Equal(got, want) {
 		t.Errorf("lead args = %q", got)
+	}
+}
+
+// Claude's --add-dir takes several values, so a prompt not set off by "--" is read as a directory.
+func TestClaudePromptFollowsEndOfOptions(t *testing.T) {
+	worker := workerRequest()
+	lead := workerRequest()
+	lead.Dir, lead.Prompt = lead.ProjectDir, "/project-start P1"
+	for _, req := range []project.OpenRequest{worker, lead} {
+		args := claudeArgs(req, "s")
+		n := len(args)
+		if n < 2 || args[n-2] != "--" || args[n-1] != req.Prompt {
+			t.Errorf("args = %q; want them to end with \"--\", %q", args, req.Prompt)
+		}
 	}
 }
 

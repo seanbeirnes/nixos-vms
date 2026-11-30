@@ -18,7 +18,7 @@ func TestAC14_OpenInHerdr(t *testing.T) {
 	lead := filepath.Join(w.root, "P14")
 	assertCalls(t, w.fake.Calls(t), openCalls("w1", checkout, lead+"/worktree", "P14/lead", "p14-lead",
 		"--model", "claude-opus-5-5", "--effort", "medium", "--session-id", w.session("P14"),
-		"--add-dir", lead, "/project-start P14 add discounts"))
+		"--add-dir", lead, "--", "/project-start P14 add discounts"))
 
 	w.ok(checkout, "add", "P14", "api")
 	w.fake.ClearCalls(t)
@@ -26,7 +26,7 @@ func TestAC14_OpenInHerdr(t *testing.T) {
 	worker := filepath.Join(lead, "agent-api")
 	assertCalls(t, w.fake.Calls(t), openCalls("w2", checkout, worker+"/worktree", "P14/api", "p14-api",
 		"--model", "claude-sonnet-5-5", "--session-id", w.session("P14/agent-api"),
-		"--add-dir", worker, "--add-dir", lead, "/agent-start"))
+		"--add-dir", worker, "--add-dir", lead, "--", "/agent-start"))
 
 	w.fake.ClearCalls(t)
 	w.ok(lead, "open", "P14", "api").expect(t, 0, "P14/api is already open", "")
@@ -69,9 +69,9 @@ func TestAC15_StartingPrompts(t *testing.T) {
 		rel  string
 		want []string
 	}{
-		{[]string{"open", "P15"}, "P15", []string{"--model", "claude-sonnet-5-5", "--effort", "high", "--add-dir", lead, "/project-start P15 ship it"}},
-		{[]string{"open", "P15", "api"}, "P15/agent-api", []string{"--model", "claude-opus-5-5", "--effort", "low", "--add-dir", lead + "/agent-api", "--add-dir", lead, "/agent-start"}},
-		{[]string{"open", "P15", "ui"}, "P15/agent-ui", []string{"--model", "claude-sonnet-5-5", "--add-dir", lead + "/agent-ui", "--add-dir", lead, resumePrompt}},
+		{[]string{"open", "P15"}, "P15", []string{"--model", "claude-sonnet-5-5", "--effort", "high", "--add-dir", lead, "--", "/project-start P15 ship it"}},
+		{[]string{"open", "P15", "api"}, "P15/agent-api", []string{"--model", "claude-opus-5-5", "--effort", "low", "--add-dir", lead + "/agent-api", "--add-dir", lead, "--", "/agent-start"}},
+		{[]string{"open", "P15", "ui"}, "P15/agent-ui", []string{"--model", "claude-sonnet-5-5", "--add-dir", lead + "/agent-ui", "--add-dir", lead, "--", resumePrompt}},
 	}
 	for _, c := range cases {
 		w.fake.ClearCalls(t)
@@ -129,10 +129,10 @@ func TestAC17_RestoreAfterReboot(t *testing.T) {
 	want := [][]string{{"workspace", "list"}}
 	want = append(want, openCalls("w1", checkout, lead+"/worktree", "P17/lead", "p17-lead",
 		"--model", "claude-opus-5-5", "--effort", "medium", "--session-id", w.session("P17"),
-		"--add-dir", lead, resume)...)
+		"--add-dir", lead, "--", resume)...)
 	want = append(want, openCalls("w2", checkout, lead+"/agent-api/worktree", "P17/api", "p17-api",
 		"--model", "claude-sonnet-5-5", "--session-id", w.session("P17/agent-api"),
-		"--add-dir", lead+"/agent-api", "--add-dir", lead, resume)...)
+		"--add-dir", lead+"/agent-api", "--add-dir", lead, "--", resume)...)
 	assertCalls(t, w.fake.Calls(t), want)
 
 	// Running it again, from inside a worktree of the repo, opens nothing twice.
@@ -452,7 +452,7 @@ func TestOpenWithoutRepo(t *testing.T) {
 		{"tab", "create", "--workspace", "w1", "--cwd", dir, "--label", "shell", "--no-focus"},
 		{"agent", "start", "video-lead", "--kind", "claude", "--pane", "w1:p1", "--",
 			"--model", "claude-opus-5-5", "--effort", "medium", "--session-id", w.session("video"),
-			"--add-dir", dir, "/project-start video cut the trailer"},
+			"--add-dir", dir, "--", "/project-start video cut the trailer"},
 	})
 	if rec := w.record("video"); rec["description"] != "cut the trailer" || rec["repo"] != nil {
 		t.Errorf("record = %v", rec)
