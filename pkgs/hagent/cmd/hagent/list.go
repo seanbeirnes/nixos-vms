@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"text/tabwriter"
+
+	"github.com/seanbeirnes/nixos-vms/pkgs/hagent/internal/project"
 )
 
 // runList prints a project's agents with their model, branch, status, and whether they're open in
@@ -15,6 +17,9 @@ func runList(ctx context.Context, a *app, args []string) error {
 	var id string
 	if len(args) == 1 {
 		id = args[0]
+		if err := project.ValidateID(id); err != nil {
+			return err
+		}
 	} else if caller, ok := a.store.CallerProject(a.cfg.Cwd); ok {
 		id = caller
 	} else {

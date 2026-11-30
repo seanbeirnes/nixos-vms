@@ -276,6 +276,9 @@ func TestAC11_List(t *testing.T) {
 
 	w.hagent(checkout, "list").expect(t, 2, "", "name a project, or run list from inside one")
 	w.hagent(checkout, "list", "nope").expect(t, 1, "", `no agent "lead" in project "nope"`)
+	for _, id := range []string{"..", "../P11", "a/b"} {
+		w.hagent(checkout, "list", id).expect(t, 2, "", "usage: hagent list")
+	}
 }
 
 func TestAC12_Status(t *testing.T) {
