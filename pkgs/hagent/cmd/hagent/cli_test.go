@@ -32,7 +32,25 @@ func TestAC14_OpenInHerdr(t *testing.T) {
 	w.ok(lead, "open", "P14", "api").expect(t, 0, "P14/api is already open", "")
 	assertCalls(t, w.fake.Calls(t), [][]string{
 		{"worktree", "open", "--cwd", checkout, "--path", worker + "/worktree", "--label", "P14/api", "--no-focus"},
+		{"agent", "get", "p14-api"},
 	})
+}
+
+func TestFailedOpenNamesTheWorkspaceLeft(t *testing.T) {
+	w := newWorld(t)
+	checkout := newCheckout(t, "myapp")
+	w.inHerdr = false
+	w.ok(checkout, "project", "PH")
+	w.inHerdr = true
+	lead := filepath.Join(w.root, "PH")
+
+	w.fake.Fail(t, "tab create", "workspace_not_found")
+	w.hagent(lead, "open", "PH").expect(t, 1, "",
+		"the workspace PH/lead (w1) was left open without its agent: close it with 'herdr workspace close w1', then open PH/lead again")
+	w.fake.ClearFailures(t)
+	// Retrying without closing it doesn't pass for "already open".
+	w.hagent(lead, "open", "PH").expect(t, 1, "",
+		"the workspace PH/lead (w1) is open but its agent isn't running: close it with 'herdr workspace close w1'")
 }
 
 func TestAC15_StartingPrompts(t *testing.T) {

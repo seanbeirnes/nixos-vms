@@ -19,8 +19,11 @@ import (
 // DefaultBinary is the herdr executable looked up on PATH when no other is given.
 const DefaultBinary = "herdr"
 
-// codeNotReady is herdr's error when an agent started but stopped at a prompt (a folder trust prompt).
-const codeNotReady = "agent_not_ready"
+// herdr's error codes that hagent acts on.
+const (
+	codeNotReady      = "agent_not_ready" // the agent started but stopped at a prompt (a folder trust prompt)
+	codeAgentNotFound = "agent_not_found"
+)
 
 // Client implements project.Relay over the herdr CLI. herdr picks the session from the environment
 // (HERDR_SESSION or the pane's socket), so the client never names one.
@@ -167,21 +170,52 @@ func (c *Client) Open(ctx context.Context, req project.OpenRequest) (project.Ope
 			return project.Opened{}, err
 		}
 		if ws.Result.AlreadyOpen {
-			return project.Opened{AlreadyOpen: true}, nil
+			return c.alreadyOpen(ctx, req.Agent, ws.Result.Workspace.ID)
 		}
 	} else {
-		open, err := c.OpenAgents(ctx)
+		open, err := c.workspaces(ctx)
 		if err != nil {
 			return project.Opened{}, err
 		}
-		if open[req.Agent] {
-			return project.Opened{AlreadyOpen: true}, nil
+		if workspace, ok := open[req.Agent]; ok {
+			return c.alreadyOpen(ctx, req.Agent, workspace)
 		}
 		ws, err = c.runCreated(ctx, "workspace", "create", "--cwd", req.Dir, "--label", label, "--no-focus")
 		if err != nil {
 			return project.Opened{}, err
 		}
 	}
+	// The workspace exists from here on, so a failure leaves it without its agent, and Sean must close it
+	// before the agent can be opened again.
+	opened, err := c.setUp(ctx, req, ws, workDir)
+	if err != nil {
+		return project.Opened{}, fmt.Errorf("%w; %s", err, closeFirst(req.Agent, ws.Result.Workspace.ID, "was left open without its agent"))
+	}
+	return opened, nil
+}
+
+// alreadyOpen reports an agent whose workspace is open, unless its agent isn't running there, as after
+// an open that failed partway.
+func (c *Client) alreadyOpen(ctx context.Context, agent project.AgentRef, workspace string) (project.Opened, error) {
+	_, err := c.run(ctx, "agent", "get", agent.RelayName())
+	var cerr *CommandError
+	if errors.As(err, &cerr) && cerr.ErrCode == codeAgentNotFound {
+		return project.Opened{}, errors.New(closeFirst(agent, workspace, "is open but its agent isn't running"))
+	}
+	if err != nil {
+		return project.Opened{}, err
+	}
+	return project.Opened{AlreadyOpen: true}, nil
+}
+
+// closeFirst tells Sean that an agent's workspace is in a state hagent won't build on, and how to retry.
+func closeFirst(agent project.AgentRef, workspace, state string) string {
+	return fmt.Sprintf("the workspace %s (%s) %s: close it with 'herdr workspace close %s', then open %s again",
+		agent, workspace, state, workspace, agent)
+}
+
+// setUp names a new workspace's first tab for the agent, adds the other tabs, and starts the agent.
+func (c *Client) setUp(ctx context.Context, req project.OpenRequest, ws created, workDir string) (project.Opened, error) {
 	workspace, agentPane := ws.Result.Workspace.ID, ws.Result.RootPane.ID
 	if _, err := c.run(ctx, "tab", "rename", ws.Result.Tab.ID, "agent"); err != nil {
 		return project.Opened{}, err
@@ -252,6 +286,19 @@ func (c *Client) Wait(ctx context.Context, agent project.AgentRef, timeout time.
 
 // OpenAgents returns the agents whose "<id>/<name>" workspaces are open in the session.
 func (c *Client) OpenAgents(ctx context.Context) (map[project.AgentRef]bool, error) {
+	workspaces, err := c.workspaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	open := map[project.AgentRef]bool{}
+	for ref := range workspaces {
+		open[ref] = true
+	}
+	return open, nil
+}
+
+// workspaces returns the ID of each "<id>/<name>" workspace open in the session, by agent.
+func (c *Client) workspaces(ctx context.Context) (map[project.AgentRef]string, error) {
 	out, err := c.run(ctx, "workspace", "list")
 	if err != nil {
 		return nil, err
@@ -259,6 +306,7 @@ func (c *Client) OpenAgents(ctx context.Context) (map[project.AgentRef]bool, err
 	var reply struct {
 		Result struct {
 			Workspaces []struct {
+				ID    string `json:"workspace_id"`
 				Label string `json:"label"`
 			} `json:"workspaces"`
 		} `json:"result"`
@@ -266,10 +314,10 @@ func (c *Client) OpenAgents(ctx context.Context) (map[project.AgentRef]bool, err
 	if err := json.Unmarshal([]byte(out), &reply); err != nil {
 		return nil, fmt.Errorf("herdr workspace list: unexpected reply: %w", err)
 	}
-	open := map[project.AgentRef]bool{}
+	open := map[project.AgentRef]string{}
 	for _, w := range reply.Result.Workspaces {
 		if ref, err := project.ParseRef(w.Label); err == nil {
-			open[ref] = true
+			open[ref] = w.ID
 		}
 	}
 	return open, nil

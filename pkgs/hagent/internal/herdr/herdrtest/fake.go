@@ -111,6 +111,14 @@ func (f *Fake) Fail(t testing.TB, prefix, code string) {
 	}
 }
 
+// ClearFailures makes every command succeed again.
+func (f *Fake) ClearFailures(t testing.TB) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(f.Dir, failuresFile)); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
 // AddWorkspace adds a plain workspace with a label, as if Sean had opened it.
 func (f *Fake) AddWorkspace(t testing.TB, label string) {
 	t.Helper()
@@ -203,7 +211,7 @@ func answer(st *state, command string, args []string) (any, int) {
 		}
 		st.Agents = append(st.Agents, name)
 		return map[string]any{"type": "agent_started", "agent": map[string]any{"name": name}}, 0
-	case "agent prompt", "agent read", "agent wait":
+	case "agent get", "agent prompt", "agent read", "agent wait":
 		name := args[2]
 		if !slices.Contains(st.Agents, name) {
 			return nil, fail(command, "agent_not_found", "agent target "+name+" not found")

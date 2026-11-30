@@ -66,8 +66,31 @@ func TestOpenWorktreeAgent(t *testing.T) {
 	if err != nil || !opened.AlreadyOpen || opened.Handle != "" {
 		t.Errorf("second open = %+v, %v; want already open, no handle", opened, err)
 	}
-	if calls := fake.Calls(t); len(calls) != 1 {
-		t.Errorf("an open agent should take one call, got %v", calls)
+	assertCalls(t, fake.Calls(t), [][]string{want[0], {"agent", "get", "p1-api"}})
+}
+
+func TestOpenLeftWithoutItsAgent(t *testing.T) {
+	for _, step := range []string{"tab rename", "tab create", "pane run", "agent start"} {
+		t.Run(step, func(t *testing.T) {
+			c, fake := fakeClient(t)
+			fake.Fail(t, step, "fake_failure")
+			_, err := c.Open(context.Background(), workerRequest())
+			var cerr *CommandError
+			if !errors.As(err, &cerr) || !strings.Contains(err.Error(), "the workspace P1/api (w1) was left open without its agent: close it with 'herdr workspace close w1', then open P1/api again") {
+				t.Fatalf("err = %v", err)
+			}
+			fake.ClearFailures(t)
+			_, err = c.Open(context.Background(), workerRequest())
+			if err == nil || !strings.Contains(err.Error(), "the workspace P1/api (w1) is open but its agent isn't running") {
+				t.Errorf("retry err = %v", err)
+			}
+		})
+	}
+	// Before the workspace exists there's nothing to close.
+	c, fake := fakeClient(t)
+	fake.Fail(t, "worktree open", "fake_failure")
+	if _, err := c.Open(context.Background(), workerRequest()); err == nil || strings.Contains(err.Error(), "workspace close") {
+		t.Errorf("err = %v", err)
 	}
 }
 
@@ -99,7 +122,7 @@ func TestOpenAgentWithoutWorktree(t *testing.T) {
 	if err != nil || !opened.AlreadyOpen {
 		t.Errorf("second open = %+v, %v", opened, err)
 	}
-	assertCalls(t, fake.Calls(t), [][]string{{"workspace", "list"}})
+	assertCalls(t, fake.Calls(t), [][]string{{"workspace", "list"}, {"agent", "get", "video-lead"}})
 }
 
 func TestOpenOpenCode(t *testing.T) {
