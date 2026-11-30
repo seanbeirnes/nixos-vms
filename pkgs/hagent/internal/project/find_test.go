@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -191,4 +193,67 @@ func TestIDAndNameRules(t *testing.T) {
 	if _, err := s.AddWorker(context.Background(), WorkerOptions{ID: "x", Name: "api"}); !errors.Is(err, ErrNoAgent) {
 		t.Errorf("AddWorker to a missing project = %v; want ErrNoAgent", err)
 	}
+}
+
+func TestRelayName(t *testing.T) {
+	cases := map[AgentRef]string{
+		{Project: "PROJ-123", Name: "lead"}:                          "proj-123-lead",
+		{Project: "my.proj_1", Name: "api"}:                          "my-proj_1-api",
+		{Project: "9lives", Name: "ui"}:                              "a9lives-ui",
+		{Project: "A-Very-Long-Project-Identifier", Name: "backend"}: "a-very-long-project-identifier-backend",
+	}
+	valid := regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	for ref, want := range cases {
+		got := ref.RelayName()
+		if got != want {
+			t.Errorf("RelayName(%v) = %q; want %q", ref, got, want)
+		}
+		if !valid.MatchString(got) {
+			t.Errorf("RelayName(%v) = %q isn't a valid herdr name", ref, got)
+		}
+	}
+}
+
+func TestRelayNameRefusedAtCreate(t *testing.T) {
+	ctx := context.Background()
+	isolateGit(t)
+	s := newStore(t)
+	before := tree(t, s.Root())
+
+	// "<id>-lead" at 33 characters, and at 32 only to become 33 with herdr's leading letter.
+	for _, id := range []string{strings.Repeat("p", 28), "9" + strings.Repeat("p", 26)} {
+		_, err := s.CreateProject(ctx, ProjectOptions{ID: id, NoRepo: true})
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "at most 32") {
+			t.Errorf("CreateProject(%s) = %v; want a refusal naming the 32-character limit", id, err)
+		}
+	}
+	if got := tree(t, s.Root()); !slices.Equal(got, before) {
+		t.Errorf("agents root changed: %v -> %v", before, got)
+	}
+	id27 := strings.Repeat("p", 27)
+	if _, err := s.CreateProject(ctx, ProjectOptions{ID: id27, NoRepo: true}); err != nil {
+		t.Fatalf("a 32-character name: %v", err)
+	}
+	if _, err := s.AddWorker(ctx, WorkerOptions{ID: id27, Name: "backend"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("worker %s/backend (35 characters) = %v; want ErrInvalid", id27, err)
+	}
+	assertMissing(t, s.AgentDir(id27, "backend"))
+
+	// Names that differ only where herdr can't tell them apart.
+	if _, err := s.CreateProject(ctx, ProjectOptions{ID: "my.app", NoRepo: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateProject(ctx, ProjectOptions{ID: "my-app", NoRepo: true}); err == nil || !strings.Contains(err.Error(), `share the herdr name "my-app-lead" with my.app/lead`) {
+		t.Errorf("my-app after my.app = %v", err)
+	}
+	// And where the split between ID and name differs: x-web/lead and x/web-lead are both x-web-lead.
+	for _, id := range []string{"x-web", "x"} {
+		if _, err := s.CreateProject(ctx, ProjectOptions{ID: id, NoRepo: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.AddWorker(ctx, WorkerOptions{ID: "x", Name: "web-lead"}); err == nil || !strings.Contains(err.Error(), "with x-web/lead") {
+		t.Errorf("x/web-lead = %v", err)
+	}
+	assertMissing(t, s.AgentDir("x", "web-lead"))
 }

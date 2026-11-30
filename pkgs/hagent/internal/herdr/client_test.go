@@ -230,25 +230,6 @@ func TestOpenCodeSetupQuotes(t *testing.T) {
 	}
 }
 
-func TestAgentName(t *testing.T) {
-	cases := map[project.AgentRef]string{
-		{Project: "PROJ-123", Name: "lead"}:                          "proj-123-lead",
-		{Project: "my.proj_1", Name: "api"}:                          "my-proj_1-api",
-		{Project: "9lives", Name: "ui"}:                              "a9lives-ui",
-		{Project: "A-Very-Long-Project-Identifier", Name: "backend"}: "a-very-long-project-identifier-b",
-	}
-	valid := regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
-	for ref, want := range cases {
-		got := AgentName(ref)
-		if got != want {
-			t.Errorf("AgentName(%v) = %q; want %q", ref, got, want)
-		}
-		if !valid.MatchString(got) {
-			t.Errorf("AgentName(%v) = %q isn't a valid herdr name", ref, got)
-		}
-	}
-}
-
 func TestNewUUID(t *testing.T) {
 	v4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 	a, _ := newUUID()

@@ -25,6 +25,29 @@ type AgentRef struct {
 // String renders the ref as "<id>/<name>", the form Sean and agents type.
 func (a AgentRef) String() string { return a.Project + "/" + a.Name }
 
+// MaxRelayName is the longest agent name herdr accepts.
+const MaxRelayName = 32
+
+// RelayName returns the name a relay addresses the agent by, in the form herdr requires
+// ([a-z][a-z0-9_-]{0,31}): "<id>-<name>" lowercased, other characters turned into '-', and an 'a' in
+// front when it would start with a digit. It's never cut short; creating an agent refuses one that's
+// too long or already taken, so every agent's name is its own.
+func (a AgentRef) RelayName() string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(a.Project + "-" + a.Name) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	name := b.String()
+	if name[0] < 'a' || name[0] > 'z' {
+		name = "a" + name
+	}
+	return name
+}
+
 // ParseRef parses "<id>/<name>", checking both parts.
 func ParseRef(s string) (AgentRef, error) {
 	id, name, ok := strings.Cut(s, "/")

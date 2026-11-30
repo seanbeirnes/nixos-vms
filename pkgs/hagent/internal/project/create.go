@@ -56,6 +56,9 @@ func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (_ *Agen
 	if err := s.checkNewProject(opts.ID); err != nil {
 		return nil, err
 	}
+	if err := s.checkRelayName(AgentRef{Project: opts.ID, Name: LeadName}); err != nil {
+		return nil, err
+	}
 	var repo, branch, base string
 	if !opts.NoRepo {
 		if repo, err = MainCheckout(ctx, opts.RepoPath); err != nil {
@@ -117,6 +120,9 @@ func (s *Store) AddWorker(ctx context.Context, opts WorkerOptions) (_ *AgentReco
 	dir := s.AgentDir(opts.ID, opts.Name)
 	if _, err := os.Lstat(dir); err == nil {
 		return nil, fmt.Errorf("agent %s already exists in project %s (%s)", opts.Name, opts.ID, dir)
+	}
+	if err := s.checkRelayName(AgentRef{Project: opts.ID, Name: opts.Name}); err != nil {
+		return nil, err
 	}
 	repo := lead.Repo
 	linkNeeded := false
@@ -198,6 +204,35 @@ func (s *Store) checkNewProject(id string) error {
 	for _, e := range entries {
 		if e.IsDir() && strings.EqualFold(e.Name(), id) {
 			return fmt.Errorf("project %s differs from existing project %s only by case", id, e.Name())
+		}
+	}
+	return nil
+}
+
+// checkRelayName refuses an agent whose relay name is too long, or is already another agent's, since
+// herdr finds agents by that name alone.
+func (s *Store) checkRelayName(ref AgentRef) error {
+	name := ref.RelayName()
+	if len(name) > MaxRelayName {
+		return fmt.Errorf("%w: %s would be %q in herdr, which is %d characters; herdr allows at most %d, so shorten the project ID or agent name",
+			ErrInvalid, ref, name, len(name), MaxRelayName)
+	}
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return fmt.Errorf("reading agents root: %w", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		agents, err := s.Agents(e.Name())
+		if err != nil {
+			continue // not a project, or one hagent can't read; neither has a herdr name to take
+		}
+		for _, rec := range agents {
+			if rec.Ref().RelayName() == name {
+				return fmt.Errorf("%s would share the herdr name %q with %s; pick another project ID or agent name", ref, name, rec.Ref())
+			}
 		}
 	}
 	return nil

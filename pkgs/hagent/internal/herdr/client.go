@@ -219,7 +219,7 @@ func (c *Client) startAgent(ctx context.Context, req project.OpenRequest, pane s
 			return project.Opened{}, err
 		}
 	}
-	args := append([]string{"agent", "start", AgentName(req.Agent), "--kind", req.Kind, "--pane", pane, "--"}, l.args...)
+	args := append([]string{"agent", "start", req.Agent.RelayName(), "--kind", req.Kind, "--pane", pane, "--"}, l.args...)
 	opened := project.Opened{Handle: l.handle}
 	if _, err := c.run(ctx, args...); err != nil {
 		var cerr *CommandError
@@ -233,17 +233,17 @@ func (c *Client) startAgent(ctx context.Context, req project.OpenRequest, pane s
 
 // Tell sends a message to an agent as its next prompt.
 func (c *Client) Tell(ctx context.Context, agent project.AgentRef, message string) (string, error) {
-	return c.run(ctx, "agent", "prompt", AgentName(agent), message)
+	return c.run(ctx, "agent", "prompt", agent.RelayName(), message)
 }
 
 // Read returns an agent's recent output.
 func (c *Client) Read(ctx context.Context, agent project.AgentRef, lines int) (string, error) {
-	return c.run(ctx, "agent", "read", AgentName(agent), "--source", "recent", "--lines", strconv.Itoa(lines))
+	return c.run(ctx, "agent", "read", agent.RelayName(), "--source", "recent", "--lines", strconv.Itoa(lines))
 }
 
 // Wait waits for an agent's turn to end, up to timeout (herdr's default when zero).
 func (c *Client) Wait(ctx context.Context, agent project.AgentRef, timeout time.Duration) (string, error) {
-	args := []string{"agent", "wait", AgentName(agent)}
+	args := []string{"agent", "wait", agent.RelayName()}
 	if timeout > 0 {
 		args = append(args, "--timeout", strconv.FormatInt(timeout.Milliseconds(), 10))
 	}
