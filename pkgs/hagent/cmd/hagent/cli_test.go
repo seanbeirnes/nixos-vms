@@ -102,16 +102,18 @@ func TestAC17_RestoreAfterReboot(t *testing.T) {
 	w.ok(other, "project", "Q17")
 	w.ok(lead, "open", "P17", "api")
 
+	// Both were opened before the reboot, so both pick up from their files though neither set a status.
+	const resume = "Read your files (plan.md, notes.md, next-steps.md, and spec.md or intent.md), then continue where you left off."
 	w.fake.Reboot(t)
 	w.fake.ClearCalls(t)
 	w.ok(checkout, "restore", checkout).expect(t, 0, "Restored 2 agent(s) for "+checkout, "")
 	want := [][]string{{"workspace", "list"}}
 	want = append(want, openCalls("w1", checkout, lead+"/worktree", "P17/lead", "p17-lead",
 		"--model", "claude-opus-5-5", "--effort", "medium", "--session-id", w.session("P17"),
-		"--add-dir", lead, "/project-start P17")...)
+		"--add-dir", lead, resume)...)
 	want = append(want, openCalls("w2", checkout, lead+"/agent-api/worktree", "P17/api", "p17-api",
 		"--model", "claude-sonnet-5-5", "--session-id", w.session("P17/agent-api"),
-		"--add-dir", lead+"/agent-api", "--add-dir", lead, "/agent-start")...)
+		"--add-dir", lead+"/agent-api", "--add-dir", lead, resume)...)
 	assertCalls(t, w.fake.Calls(t), want)
 
 	// Running it again, from inside a worktree of the repo, opens nothing twice.
