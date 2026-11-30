@@ -39,8 +39,9 @@ type WorkerOptions struct {
 }
 
 // CreateProject creates a project: its root files, repos/ link, the lead's worktree on feat/<id>, and
-// the lead's record. Every check runs before anything is created, so a refusal changes nothing.
-func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (*AgentRecord, error) {
+// the lead's record. Every check runs before anything is created, so a refusal changes nothing, and a
+// failure after that removes what this run created.
+func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (_ *AgentRecord, err error) {
 	if err := ValidateID(opts.ID); err != nil {
 		return nil, err
 	}
@@ -57,7 +58,6 @@ func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (*AgentR
 	}
 	var repo, branch, base string
 	if !opts.NoRepo {
-		var err error
 		if repo, err = MainCheckout(ctx, opts.RepoPath); err != nil {
 			return nil, err
 		}
@@ -70,6 +70,9 @@ func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (*AgentR
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("creating project: %w", err)
 	}
+	var made madePaths
+	made.add(dir)
+	defer made.removeIf(&err)
 	if err := writeDocs(dir, opts.ID, "intent.md", "plan.md", "notes.md", "next-steps.md"); err != nil {
 		return nil, err
 	}
@@ -79,7 +82,7 @@ func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (*AgentR
 		path: filepath.Join(dir, RecordFile),
 	}
 	if repo != "" {
-		if err := linkRepo(dir, repo); err != nil {
+		if err := linkRepo(dir, repo, &made); err != nil {
 			return nil, err
 		}
 		rec.Repo, rec.Branch, rec.Worktree = repo, branch, filepath.Join(dir, "worktree")
@@ -94,8 +97,9 @@ func (s *Store) CreateProject(ctx context.Context, opts ProjectOptions) (*AgentR
 }
 
 // AddWorker adds a worker to a project: its directory, files, evidence/, record, and its worktree on
-// feat/<id>-<name>. It needs no relay. Every check runs before anything is created.
-func (s *Store) AddWorker(ctx context.Context, opts WorkerOptions) (*AgentRecord, error) {
+// feat/<id>-<name>. It needs no relay. Every check runs before anything is created, and a failure after
+// that removes what this run created.
+func (s *Store) AddWorker(ctx context.Context, opts WorkerOptions) (_ *AgentRecord, err error) {
 	if err := ValidateID(opts.ID); err != nil {
 		return nil, err
 	}
@@ -132,11 +136,14 @@ func (s *Store) AddWorker(ctx context.Context, opts WorkerOptions) (*AgentRecord
 	if err := os.MkdirAll(filepath.Join(dir, "evidence"), 0o755); err != nil {
 		return nil, fmt.Errorf("creating agent: %w", err)
 	}
+	var made madePaths
+	made.add(dir)
+	defer made.removeIf(&err)
 	if err := writeDocs(dir, opts.ID+"/"+opts.Name, "spec.md", "plan.md", "notes.md", "next-steps.md"); err != nil {
 		return nil, err
 	}
 	if linkNeeded {
-		if err := linkRepo(s.ProjectDir(opts.ID), repo); err != nil {
+		if err := linkRepo(s.ProjectDir(opts.ID), repo, &made); err != nil {
 			return nil, err
 		}
 	}
@@ -196,8 +203,12 @@ func (s *Store) checkNewProject(id string) error {
 	return nil
 }
 
-// checkBranch refuses a branch that already exists, then fetches and returns the ref to branch from.
+// checkBranch refuses a branch git can't use or that already exists, then fetches and returns the ref
+// to branch from.
 func (s *Store) checkBranch(ctx context.Context, repo, branch string) (string, error) {
+	if err := ValidBranch(ctx, repo, branch); err != nil {
+		return "", err
+	}
 	if BranchExists(ctx, repo, branch) {
 		return "", fmt.Errorf("branch %s already exists in %s", branch, repo)
 	}
@@ -232,16 +243,38 @@ func (s *Store) workerRepo(ctx context.Context, id, arg string) (string, bool, e
 	return repo, true, nil
 }
 
-// linkRepo links a checkout into a project's repos/ under its own directory name.
-func linkRepo(projectDir, repo string) error {
+// linkRepo links a checkout into a project's repos/ under its own directory name, adding what it creates
+// to made.
+func linkRepo(projectDir, repo string, made *madePaths) error {
 	repos := filepath.Join(projectDir, "repos")
-	if err := os.MkdirAll(repos, 0o755); err != nil {
+	if err := os.Mkdir(repos, 0o755); err == nil {
+		made.add(repos)
+	} else if !errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("creating repos/: %w", err)
 	}
-	if err := os.Symlink(repo, filepath.Join(repos, filepath.Base(repo))); err != nil && !errors.Is(err, os.ErrExist) {
+	link := filepath.Join(repos, filepath.Base(repo))
+	if err := os.Symlink(repo, link); err == nil {
+		made.add(link)
+	} else if !errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("linking %s: %w", repo, err)
 	}
 	return nil
+}
+
+// madePaths are the paths one create made, so a failure can remove exactly those and a retry starts
+// clean. A symlink among them is removed, never what it points to.
+type madePaths []string
+
+func (m *madePaths) add(path string) { *m = append(*m, path) }
+
+// removeIf removes the paths, newest first, when *err is set.
+func (m *madePaths) removeIf(err *error) {
+	if *err == nil {
+		return
+	}
+	for i := len(*m) - 1; i >= 0; i-- {
+		_ = os.RemoveAll((*m)[i])
+	}
 }
 
 // writeDocs creates each doc with only a title line; AGENTS.md and the skills say what goes in it.

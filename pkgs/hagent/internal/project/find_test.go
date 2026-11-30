@@ -165,7 +165,7 @@ func TestIDAndNameRules(t *testing.T) {
 			t.Errorf("ValidateID(%q) = %v", id, err)
 		}
 	}
-	for _, id := range []string{"", "-x", ".x", "a/b", "a b", "../x", "ü"} {
+	for _, id := range []string{"", "-x", ".x", "a/b", "a b", "../x", "ü", "a..b", "x.lock", "trail."} {
 		if err := ValidateID(id); !errors.Is(err, ErrInvalid) {
 			t.Errorf("ValidateID(%q) = %v; want ErrInvalid", id, err)
 		}

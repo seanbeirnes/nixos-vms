@@ -367,3 +367,90 @@ func onlyGitOnPath(t *testing.T) string {
 	t.Setenv("PATH", bin)
 	return gitPath
 }
+
+func TestBranchNameRefusedBeforeCreating(t *testing.T) {
+	checkout := newCheckout(t, "myapp")
+	s := newStore(t)
+	before := tree(t, s.Root())
+	for _, id := range []string{"a..b", "x.lock", "trail."} {
+		if _, err := s.CreateProject(context.Background(), ProjectOptions{ID: id, RepoPath: checkout}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("CreateProject(%q) = %v; want ErrInvalid", id, err)
+		}
+	}
+	if got := tree(t, s.Root()); !slices.Equal(got, before) {
+		t.Errorf("agents root changed: %v -> %v", before, got)
+	}
+	if got := runGit(t, checkout, "branch", "--list", "feat/*"); got != "" {
+		t.Errorf("branches were created: %s", got)
+	}
+	// git is still asked, for anything the ID and name rules don't cover.
+	if err := ValidBranch(context.Background(), checkout, "feat/a..b"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("ValidBranch(feat/a..b) = %v; want ErrInvalid", err)
+	}
+	if err := ValidBranch(context.Background(), checkout, "feat/x.lock-api"); err != nil {
+		t.Errorf("ValidBranch(feat/x.lock-api) = %v", err)
+	}
+}
+
+// failCheckouts makes git worktree add fail after it has made the worktree and branch, as a failing
+// post-checkout hook does; the returned func lets checkouts succeed again.
+func failCheckouts(t *testing.T, checkout string) func() {
+	t.Helper()
+	hook := filepath.Join(checkout, ".git", "hooks", "post-checkout")
+	writeFile(t, hook, "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(hook, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := os.Remove(hook); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestFailedCreateRemovesWhatItMade(t *testing.T) {
+	ctx := context.Background()
+	primary := newCheckout(t, "myapp")
+	secondary := newCheckout(t, "other")
+	s := newStore(t)
+	assertClean := func(repo, branch string) {
+		t.Helper()
+		if BranchExists(ctx, repo, branch) {
+			t.Errorf("branch %s was left in %s", branch, repo)
+		}
+		if got := runGit(t, repo, "worktree", "list", "--porcelain"); strings.Count(got, "worktree ") != 1 {
+			t.Errorf("a worktree was left registered in %s:\n%s", repo, got)
+		}
+	}
+
+	t.Run("project", func(t *testing.T) {
+		allow := failCheckouts(t, primary)
+		before := tree(t, s.Root())
+		if _, err := s.CreateProject(ctx, ProjectOptions{ID: "PF", RepoPath: primary}); err == nil {
+			t.Fatal("CreateProject succeeded with a failing checkout")
+		}
+		if got := tree(t, s.Root()); !slices.Equal(got, before) {
+			t.Errorf("agents root changed: %v -> %v", before, got)
+		}
+		assertClean(primary, "feat/PF")
+		allow()
+		mustProject(t, s, "PF", primary)
+	})
+
+	t.Run("worker on another repo", func(t *testing.T) {
+		before := tree(t, s.Root())
+		allow := failCheckouts(t, secondary)
+		if _, err := s.AddWorker(ctx, WorkerOptions{ID: "PF", Name: "sdk", Repo: secondary}); err == nil {
+			t.Fatal("AddWorker succeeded with a failing checkout")
+		}
+		if got := tree(t, s.Root()); !slices.Equal(got, before) {
+			t.Errorf("agents root changed: %v -> %v", before, got)
+		}
+		assertExists(t, filepath.Join(s.ProjectDir("PF"), "repos", "myapp"))
+		assertClean(secondary, "feat/PF-sdk")
+		allow()
+		if _, err := s.AddWorker(ctx, WorkerOptions{ID: "PF", Name: "sdk", Repo: secondary}); err != nil {
+			t.Fatalf("retry: %v", err)
+		}
+	})
+}

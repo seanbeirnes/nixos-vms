@@ -77,10 +77,14 @@ func (s *Store) RecordPath(id, name string) string {
 	return filepath.Join(s.AgentDir(id, name), RecordFile)
 }
 
-// ValidateID checks that a project ID is safe to use in paths and branch names.
+// ValidateID checks that a project ID is safe to use in paths and branch names. Of git's branch name
+// rules, the ones the allowed characters can still break are checked here; checkBranch asks git itself.
 func ValidateID(id string) error {
 	if !idPattern.MatchString(id) {
 		return fmt.Errorf("%w: project ID %q may only use letters, digits, '.', '_' and '-', starting with a letter or digit", ErrInvalid, id)
+	}
+	if strings.Contains(id, "..") || strings.HasSuffix(id, ".") || strings.HasSuffix(id, ".lock") {
+		return fmt.Errorf("%w: project ID %q can't be used in a git branch name: no '..', and no '.' or '.lock' at the end", ErrInvalid, id)
 	}
 	return nil
 }

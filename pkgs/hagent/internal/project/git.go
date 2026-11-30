@@ -70,6 +70,14 @@ func BaseRef(ctx context.Context, repo string) (string, error) {
 	return ref, nil
 }
 
+// ValidBranch checks with git that a branch name is one it accepts.
+func ValidBranch(ctx context.Context, repo, branch string) error {
+	if _, err := git(ctx, repo, "check-ref-format", "--branch", branch); err != nil {
+		return fmt.Errorf("%w: %s isn't a valid git branch name", ErrInvalid, branch)
+	}
+	return nil
+}
+
 // BranchExists reports whether a local branch exists in repo.
 func BranchExists(ctx context.Context, repo, branch string) bool {
 	_, err := git(ctx, repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
@@ -77,11 +85,22 @@ func BranchExists(ctx context.Context, repo, branch string) bool {
 }
 
 // AddWorktree creates a worktree at an absolute path on a new, untracked branch from base, so git never
-// resolves the path through a symlink.
+// resolves the path through a symlink. If git fails partway, as when a post-checkout hook fails after
+// the checkout, the worktree and branch it made are removed again so that a retry can succeed.
 func AddWorktree(ctx context.Context, repo, path, branch, base string) error {
 	if !filepath.IsAbs(path) {
 		return fmt.Errorf("worktree path %s must be absolute", path)
 	}
-	_, err := git(ctx, repo, "worktree", "add", "--quiet", "--no-track", "-b", branch, path, base)
+	start, err := git(ctx, repo, "rev-parse", "--verify", "--quiet", base+"^{commit}")
+	if err != nil {
+		return fmt.Errorf("%s has no %s to branch from", repo, base)
+	}
+	_, err = git(ctx, repo, "worktree", "add", "--quiet", "--no-track", "-b", branch, path, base)
+	if err != nil {
+		// Both undo only this run's work: the worktree is the new path, and the branch is deleted only
+		// while it still points where it was just created.
+		_, _ = git(ctx, repo, "worktree", "remove", "--force", path)
+		_, _ = git(ctx, repo, "update-ref", "-d", "refs/heads/"+branch, start)
+	}
 	return err
 }
