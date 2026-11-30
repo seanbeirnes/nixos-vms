@@ -43,9 +43,11 @@ type Opened struct {
 }
 
 // StartingPrompt returns what an agent is told when it opens: start its job, or pick up from its files.
+// An agent with a session on record has been opened before, so it picks up even if its status was never
+// moved off "not started".
 func StartingPrompt(rec *AgentRecord) string {
 	switch {
-	case rec.Status != Statuses[0]:
+	case rec.Status != Statuses[0] || rec.SessionID != "":
 		return "Read your files (plan.md, notes.md, next-steps.md, and spec.md or intent.md), then continue where you left off."
 	case rec.Role == RoleLead:
 		return strings.TrimSpace("/project-start " + rec.Project + " " + rec.Description)

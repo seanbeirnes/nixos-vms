@@ -91,11 +91,17 @@ func TestStartingPrompt(t *testing.T) {
 			t.Errorf("StartingPrompt(%+v) = %q; want %q", c.rec, got, c.want)
 		}
 	}
-	for _, status := range []string{"in progress", "blocked"} {
+	resumes := []AgentRecord{
+		{Status: "in progress"},
+		{Status: "blocked"},
+		{Status: "not started", SessionID: "a-session"}, // opened before, status never moved
+	}
+	for _, rec := range resumes {
 		for _, role := range []string{RoleLead, RoleWorker} {
-			got := StartingPrompt(&AgentRecord{Project: "P", Role: role, Status: status})
+			rec.Project, rec.Role, rec.Description = "P", role, "do it"
+			got := StartingPrompt(&rec)
 			if got != "Read your files (plan.md, notes.md, next-steps.md, and spec.md or intent.md), then continue where you left off." {
-				t.Errorf("%s %s: %q", role, status, got)
+				t.Errorf("%s %q with session %q: %q", role, rec.Status, rec.SessionID, got)
 			}
 		}
 	}
