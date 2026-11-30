@@ -98,6 +98,7 @@ func TestAC17_RestoreAfterReboot(t *testing.T) {
 	lead := filepath.Join(w.root, "P17")
 	w.ok(lead, "add", "P17", "api")
 	w.ok(lead, "add", "P17", "done-one")
+	meetSpec(t, filepath.Join(lead, "agent-done-one"))
 	w.ok(filepath.Join(lead, "agent-done-one"), "status", "done")
 	w.ok(other, "project", "Q17")
 	w.ok(lead, "open", "P17", "api")
@@ -243,6 +244,7 @@ func TestAC12_Status(t *testing.T) {
 	w.ok(w.home, "project", "P12", "--no-repo")
 	w.ok(w.home, "add", "P12", "api")
 	dir := filepath.Join(w.root, "P12", "agent-api")
+	meetSpec(t, dir)
 	for _, status := range []string{"in progress", "blocked", "not started", "done"} {
 		args := append([]string{"status"}, strings.Fields(status)...)
 		w.ok(dir, args...).expect(t, 0, "P12/api is now "+status, "")

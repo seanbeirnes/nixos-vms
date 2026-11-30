@@ -137,6 +137,7 @@ func TestUnfinished(t *testing.T) {
 		}
 	}
 	ui, _ := s.Load("U1", "ui")
+	meetSpec(t, ui.Dir())
 	if err := ui.SetStatus("done"); err != nil {
 		t.Fatal(err)
 	}

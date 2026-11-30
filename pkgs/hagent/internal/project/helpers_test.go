@@ -143,3 +143,11 @@ func sameFields(a, b *AgentRecord) bool {
 	}
 	return true
 }
+
+// meetSpec gives an agent's directory a spec with one criterion and notes that pass it, so its status
+// can be set to done.
+func meetSpec(t *testing.T, dir string) {
+	t.Helper()
+	writeFile(t, filepath.Join(dir, "spec.md"), "# Spec\n\n- **AC-1:** it works\n")
+	writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — ran it\n")
+}

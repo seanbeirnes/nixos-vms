@@ -76,6 +76,8 @@ Read the project spec (AC-1..25; AC-1..18 are hagent's).
 - **AC-2:** spec AC-14, 15 and 17 have CLI tests.
 * AC-3: a plain bullet still defines one.
   - **AC-4:** so does a nested one.
+- **AC-8**: and one with the colon after the bold.
+- AC-9: and a plain one.
 
 AC-5: a line that isn't a list item only mentions it.
 ### AC-6: neither does a heading.
@@ -83,20 +85,22 @@ AC-5: a line that isn't a list item only mentions it.
 `)
 		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — a\n- AC-2: pass — b\n")
 		var notDone *NotDoneError
-		if err := DoneGate(dir); !errors.As(err, &notDone) || !slices.Equal(notDone.Missing, []string{"AC-3", "AC-4"}) {
-			t.Fatalf("DoneGate = %v; want only AC-3 and AC-4 missing", err)
+		if err := DoneGate(dir); !errors.As(err, &notDone) || !slices.Equal(notDone.Missing, []string{"AC-3", "AC-4", "AC-8", "AC-9"}) {
+			t.Fatalf("DoneGate = %v; want only AC-3, AC-4, AC-8 and AC-9 missing", err)
 		}
-		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — a\n- AC-2: pass — b\n- AC-3: pass — c\n- AC-4: pass — d\n")
+		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-1: pass — a\n- AC-2: pass — b\n- AC-3: pass — c\n- AC-4: pass — d\n- AC-8: pass — e\n- AC-9: pass — f\n")
 		if err := DoneGate(dir); err != nil {
 			t.Errorf("DoneGate = %v; mentions of AC-5..25 shouldn't be required", err)
 		}
 	})
 
-	t.Run("a spec with no definitions gates nothing", func(t *testing.T) {
+	t.Run("a spec with no definitions is refused", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "spec.md"), "# Spec: P/api\n\nSee the project's AC-3.\n")
-		if err := DoneGate(dir); err != nil {
-			t.Errorf("DoneGate = %v; want nil", err)
+		writeFile(t, filepath.Join(dir, "notes.md"), "- AC-3: pass — x\n")
+		err := DoneGate(dir)
+		if !errors.Is(err, ErrNoCriteria) || err.Error() != "spec.md defines no criteria; add at least one '- **AC-1:** …'" {
+			t.Errorf("DoneGate = %v; want ErrNoCriteria", err)
 		}
 	})
 
