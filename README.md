@@ -44,7 +44,7 @@ Both configurations include:
 - Claude Code, OpenCode, pi, Bun, Herdr, and T3 Code come from `nixos-unstable`, since they release faster than the stable channel
 - Local DNS preference for `192.168.1.1`
 - Allow `8080` for testing apps on VM host
-- Allow `3773` for the T3 Code server
+- Allow `3773` for the T3 Code server, on VMs without Tailscale
 - Compressed swap in RAM (zram), since the VMs have no swap partition
 - Weekly Nix garbage collection (generations older than 14 days) and store optimisation
 - Optional Tailscale, turned on per VM (see [Tailscale HTTPS](#tailscale-https))
@@ -172,9 +172,9 @@ Each VM runs a [T3 Code](https://github.com/pingdotgg/t3code) server, so the T3 
 
 What runs:
 
-- `t3 serve --port 3773 --lan` as the systemd user service `t3code`, for `devenv` only. Lingering is on for `devenv`, so the service starts at boot without a desktop login
+- `t3 serve --port 3773 --lan` (or `--tailscale-serve` instead of `--lan`, with [Tailscale](#tailscale-https)) as the systemd user service `t3code`, for `devenv` only. Lingering is on for `devenv`, so the service starts at boot without a desktop login
 - The server gets the system and user profiles on its `PATH`, plus your login shell's `PATH`, so it finds `claude`, `opencode`, `pi`, `git`, and `gh`. Sign in to each agent (and run `gh auth login`) on the VM once, as usual
-- Port `3773` is pinned and open in the firewall. Anyone on the LAN can reach it, so the one-time pairing link is what keeps other devices out. LAN traffic is plain HTTP, so it isn't encrypted; Tailscale HTTPS (below) is
+- Port `3773` is pinned. Without Tailscale it's open in the firewall and anyone on the LAN can reach it, so the one-time pairing link is what keeps other devices out. LAN traffic is plain HTTP, so it isn't encrypted; Tailscale HTTPS (below) is
 - A paired device can run agents and terminals as `devenv`, which can become root on the VM. Only pair devices you trust
 - The `t3` command is installed, for pairing and checks
 
@@ -220,7 +220,7 @@ Tailscale is off by default. To turn it on for one VM, add this to its `hosts/de
 
 Then:
 
-1. Apply the config with `./bin/apply-dev-vm`. This runs `tailscaled`, makes `devenv` a Tailscale operator (so it can run `tailscale serve` without `sudo`), and sets the T3 server to start with `--tailscale-serve`. A running server picks that up at the restart in step 4.
+1. Apply the config with `./bin/apply-dev-vm`. This runs `tailscaled`, makes `devenv` a Tailscale operator (so it can run `tailscale serve` without `sudo`), and sets the T3 server to start with `--tailscale-serve` instead of `--lan`. The server then listens only on the VM itself, port `3773` closes, and the Mac reaches it only over Tailscale HTTPS. Pair over Tailscale (step 5) rather than the LAN. A running server picks that up at the restart in step 4.
 2. Log the VM in to your tailnet once:
 
    ```sh
@@ -242,7 +242,7 @@ Then:
    t3 pair --tailscale
    ```
 
-At boot, the server waits up to about 80 seconds for Tailscale. If Tailscale is logged out or stopped, the server starts without Tailscale HTTPS and keeps serving the LAN.
+At boot, the server waits up to about 80 seconds for Tailscale. If Tailscale is logged out or stopped, the server starts without Tailscale HTTPS, so nothing outside the VM can reach it. Once Tailscale is up, run `systemctl --user restart t3code`.
 
 ### Check The Server
 
