@@ -29,6 +29,16 @@
     trusted-users = [ username ];
   };
 
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+  # Rather than auto-optimise-store, which slows every build.
+  nix.optimise.automatic = true;
+
+  zramSwap.enable = true;
+
   nixpkgs.config.allowUnfree = true;
 
   programs.dconf.enable = true;

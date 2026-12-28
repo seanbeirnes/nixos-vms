@@ -46,7 +46,8 @@ in
     limits.telemetry = false;
   };
 
-  networking.firewall.allowedTCPPorts = [ port ];
+  # With Tailscale, the server listens on localhost only, behind Tailscale Serve.
+  networking.firewall.allowedTCPPorts = lib.mkIf (!tailscaleServeEnabled) [ port ];
 
   # Starts the dev user's systemd instance at boot, so the server runs without a desktop login.
   users.users.${username}.linger = true;
@@ -90,9 +91,8 @@ in
           "serve"
           "--port"
           (toString port)
-          "--lan"
         ]
-        ++ lib.optional tailscaleServeEnabled "--tailscale-serve"
+        ++ (if tailscaleServeEnabled then [ "--tailscale-serve" ] else [ "--lan" ])
       );
       Restart = "always";
       RestartSec = 5;
