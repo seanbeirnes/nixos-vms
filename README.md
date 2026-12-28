@@ -45,6 +45,8 @@ Both configurations include:
 - Local DNS preference for `192.168.1.1`
 - Allow `8080` for testing apps on VM host
 - Allow `3773` for the T3 Code server
+- Compressed swap in RAM (zram), since the VMs have no swap partition
+- Weekly Nix garbage collection (generations older than 14 days) and store optimisation
 - Optional Tailscale, turned on per VM (see [Tailscale HTTPS](#tailscale-https))
 - Disabled GNOME automatic screen blanking
 
