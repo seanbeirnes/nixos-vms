@@ -29,17 +29,14 @@
     trusted-users = [ username ];
   };
 
-  # Without it, unused store paths and old generations pile up until the disk fills.
   nix.gc = {
     automatic = true;
     dates = "weekly";
     options = "--delete-older-than 14d";
   };
-  # A weekly job rather than auto-optimise-store, so builds don't pay the deduplication cost.
+  # Rather than auto-optimise-store, which slows every build.
   nix.optimise.automatic = true;
 
-  # The VMs have no swap partition; compressed swap in RAM keeps a memory spike from an agent,
-  # a build or the browser from going straight to the OOM killer.
   zramSwap.enable = true;
 
   nixpkgs.config.allowUnfree = true;

@@ -46,8 +46,7 @@ in
     limits.telemetry = false;
   };
 
-  # With Tailscale, the server listens only on localhost and Tailscale Serve proxies to it, so the
-  # port stays closed. tailscaled handles the HTTPS side itself, so no firewall port is needed for it.
+  # With Tailscale, the server listens on localhost only, behind Tailscale Serve.
   networking.firewall.allowedTCPPorts = lib.mkIf (!tailscaleServeEnabled) [ port ];
 
   # Starts the dev user's systemd instance at boot, so the server runs without a desktop login.
