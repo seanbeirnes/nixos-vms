@@ -83,6 +83,7 @@
     gcc
     gh
     ghostty
+    gitleaks
     go
     gnumake
     httpie
